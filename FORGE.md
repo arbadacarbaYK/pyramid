@@ -44,6 +44,7 @@ Membership is **optional** — not the access model. **Private todos/discussions
 | `10317` | NIP-34 | Preferred GRASP servers |
 | `15128` / `35128` | NIP-5A | **Nostr Pages / nsite** manifests |
 | `24242` | Blossom | Upload auth (pages) |
+| `30301` / `30302` | draft [nips#1665](https://github.com/nostr-protocol/nips/pull/1665) (Kanbanstr NIP-100) | Kanban board + card. Optional repo `a` tag `30617:<owner>:<repo>`. No blobs. |
 | `30617` / `30618` | NIP-34 | Repo announcement + state |
 | `30078` | NIP-78 | gittr notification prefs (`d=gittr/notifications`) |
 
@@ -60,7 +61,7 @@ Membership is **optional** — not the access model. **Private todos/discussions
 (spaces after commas so the line wraps in GitHub README viewers):
 
 ```
-0, 1, 3, 5, 6, 7, 50, 51, 52, 1111, 1337, 1617, 1618, 1619, 1621, 1624, 1630, 1631, 1632, 1633, 1985, 3063, 7374, 7375, 7376, 9321, 9735, 9806, 10002, 10011, 10018, 10019, 10050, 10166, 10317, 15128, 17375, 23194, 23195, 24242, 30023, 30063, 30078, 30166, 30617, 30618, 32267, 35128
+0, 1, 3, 5, 6, 7, 50, 51, 52, 1111, 1337, 1617, 1618, 1619, 1621, 1624, 1630, 1631, 1632, 1633, 1985, 3063, 7374, 7375, 7376, 9321, 9735, 9806, 10002, 10011, 10018, 10019, 10050, 10166, 10317, 15128, 17375, 23194, 23195, 24242, 30023, 30063, 30078, 30166, 30301, 30302, 30617, 30618, 32267, 35128
 ```
 
 Open kinds must also be **allowed**. Parser accepts spaces.

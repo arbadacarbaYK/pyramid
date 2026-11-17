@@ -513,6 +513,7 @@ var SupportedKindsDefault = []nostr.Kind{
 	23194, 23195, 24133, 24242, // blossom auth (pages uploads)
 	30000, 30002, 30003, 30004, 30008, 30009, 30015, 30023, 30024, 30030,
 	30063, 30078, 30166, // NIP-66 relay liveness check (nostr.watch)
+	30301, 30302, // kanban board + card (draft nips#1665 / NIP-100)
 	30311, 30617, 30618, 30818, 30819, 31922, 31923,
 	31924, 31925, 32267, 35128, 39701,
 }
