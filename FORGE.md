@@ -28,7 +28,7 @@ Membership is **optional** — not the access model. **Private todos/discussions
 | Kind | Spec / origin | Purpose |
 |------|---------------|---------|
 | `0` / `1` / `3` / `5` / `6` / `7` | NIP-01/02/09/18/25 | Profile, notes, **follow/contact lists (kind 3)**, delete, repost, reactions |
-| `50` / `51` / `52` | gitnostr / gittr | Permissions, legacy repo, **SSH keys** |
+| `50` / `51` / `52` | gittr-git-bridge / gittr | Permissions, legacy repo, **SSH keys** |
 | `1111` / `30023` | NIP-22 / NIP-23 | Comments + discussion topics |
 | `1337` | NIP-C0 | Code snippets |
 | `1617`–`1621`, `1624`, `1630`–`1633` | NIP-34 | Patches, PRs, issues, cover, status |

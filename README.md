@@ -28,7 +28,7 @@ flowchart TB
   subgraph gittr_stack["gittr platform · hostnames"]
     UI["gittr Client<br/>gittr.space<br/>web forge"]
     Pages["Pages / nsite<br/>pages.gittr.space"]
-    Bridge["gitnostr Bridge<br/>git.gittr.space<br/>SSH / HTTPS git"]
+    Bridge["gittr-git-bridge<br/>git.gittr.space<br/>SSH / HTTPS git"]
     MCP["gittr-mcp<br/>tools for agents"]
     RelayGittr["★ YOU ARE HERE · Pyramid relay<br/>relay.gittr.space<br/>wss · open forge + GRASP"]
   end
@@ -64,7 +64,7 @@ flowchart TB
 | Piece | Host / link | Job in one line |
 | --- | --- | --- |
 | **gittr Client** | [gittr](https://gittr.space/npub1n2ph08n4pqz4d3jk6n2p35p2f4ldhc5g5tu7dhftfpueajf4rpxqfjhzmc/gittr?branch=main) · `gittr.space` | Web forge: Code, Issues/PRs, Push, import, ToDo, Apps |
-| **gitnostr Bridge** | [gitnostr](https://gittr.space/npub1n2ph08n4pqz4d3jk6n2p35p2f4ldhc5g5tu7dhftfpueajf4rpxqfjhzmc/gitnostr?branch=main) · **`git.gittr.space`** | Real git over SSH/HTTPS; watches this relay (+ others); kind 52 keys |
+| **gittr-git-bridge** | [gittr-git-bridge](https://gittr.space/npub1n2ph08n4pqz4d3jk6n2p35p2f4ldhc5g5tu7dhftfpueajf4rpxqfjhzmc/gittr-git-bridge?branch=main) · **`git.gittr.space`** | Real git over SSH/HTTPS; watches this relay (+ others); kind 52 keys |
 | **Pages / nsite** | [nsite-gateway](https://gittr.space/npub1n2ph08n4pqz4d3jk6n2p35p2f4ldhc5g5tu7dhftfpueajf4rpxqfjhzmc/nsite-gateway) · **`pages.gittr.space`** | Static sites from Nostr (gittr Pages) |
 | **Blossom** | [gittr-blossom](https://gittr.space/npub1n2ph08n4pqz4d3jk6n2p35p2f4ldhc5g5tu7dhftfpueajf4rpxqfjhzmc/gittr-blossom?branch=master) · **`blossom.gittr.space`** | Blob storage for Pages and media |
 | **★ Pyramid relay (this README)** | [pyramid on gittr.space](https://gittr.space/npub1n2ph08n4pqz4d3jk6n2p35p2f4ldhc5g5tu7dhftfpueajf4rpxqfjhzmc/pyramid) · **`relay.gittr.space`** (`wss://`) | **You are here** — open forge + discussion relay; GRASP-capable |
@@ -75,7 +75,7 @@ flowchart TB
 
 ### Kinds this adaptation is for (short list)
 
-NIP-34 (`30617`/`30618`, patches/PRs/issues), gitnostr **`52` SSH keys**, NIP-39 **`10011`**, discussions **`30023`/`1111`**, notes **`1`**, Pages **`15128`/`35128`**, apps **`32267`/`30063`/`3063`**, bounties **`9806`**, plus profiles/follows/zaps/reactions. Full table in **FORGE.md**.
+NIP-34 (`30617`/`30618`, patches/PRs/issues), gittr-git-bridge **`52` SSH keys**, NIP-39 **`10011`**, discussions **`30023`/`1111`**, notes **`1`**, Pages **`15128`/`35128`**, apps **`32267`/`30063`/`3063`**, bounties **`9806`**, plus profiles/follows/zaps/reactions. Full table in **FORGE.md**.
 
 ---
 
