@@ -85,6 +85,15 @@ func TestBuildAbuseReports(t *testing.T) {
 	}}, nil)
 	require.Equal(t, []string{"w", "cpe:/a:openbsd:openssh"}, []string(ssh[0].Tags[2]))
 	require.NotContains(t, abuseReportD("T1110", "2026-12-07"), ssh[0].D)
+
+	netw, _ := buildAbuseReports([]abuseSource{{
+		Block: "203.0.113.", Rest: "*", Reason: "T1595.003",
+		App: "space.gittr", Ops: []string{"/.env", "/.git/config"}, At: at,
+	}}, nil)
+	require.Equal(t, []string{"s", "203.0.113.", "*"}, []string(netw[0].Tags[1]))
+	require.Equal(t, []string{"w", "space.gittr"}, []string(netw[0].Tags[2]))
+	require.Contains(t, netw[0].Tags, nostr.Tag{"o", "/.env", "GET"})
+	require.Contains(t, netw[0].Tags, nostr.Tag{"l", "T1595", "org.mitre.attack"})
 }
 
 func TestDecideAbuseRefusalsIsNotBlind(t *testing.T) {

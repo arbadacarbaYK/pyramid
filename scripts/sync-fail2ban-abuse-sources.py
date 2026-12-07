@@ -37,6 +37,11 @@ def main() -> int:
         if app:
             item["app"] = app
         rows.append(item)
+    extra = data / "abuse-sources.extra.json"
+    if extra.is_file():
+        added = json.loads(extra.read_text() or "[]")
+        if isinstance(added, list):
+            rows.extend(added)
     out = data / "abuse-sources.json"
     out.write_text(json.dumps(rows, indent=2) + "\n")
     print(f"wrote {len(rows)} sources")

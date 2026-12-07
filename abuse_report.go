@@ -34,6 +34,9 @@ type abuseSource struct {
 	IP     string
 	Reason string
 	App    string
+	Block  string
+	Rest   string
+	Ops    []string
 	At     int64
 }
 
@@ -94,7 +97,22 @@ func cleanAbuseApp(app string) string {
 	if strings.HasPrefix(app, "cpe:/") && !strings.ContainsAny(app, " \t\r\n") {
 		return app
 	}
+	// Reversed project domain, as the draft allows when CPE has no name.
+	if regexp.MustCompile(`^[a-z0-9]+(?:[.-][a-z0-9]+)+$`).MatchString(app) {
+		return app
+	}
 	return ""
+}
+
+func cleanAbuseOp(op string) string {
+	op = strings.TrimSpace(op)
+	if len(op) == 0 || len(op) > 512 || strings.ContainsAny(op, " \t\r\n") {
+		return ""
+	}
+	if !strings.HasPrefix(op, "/") {
+		return ""
+	}
+	return op
 }
 
 func utcDay(unix int64) string {
@@ -110,18 +128,30 @@ func buildAbuseReports(sources []abuseSource, previousIDs []string) (drafts []ab
 		day    string
 		app    string
 		labels [][2]string
-		ips    []string
+		parts  [][2]string
+		ops    []string
 		first  int64
 		last   int64
 	}
 	order := []string{}
 	groups := map[string]*group{}
 	for _, src := range sources {
-		if _, _, ok := splitAbuseSource(src.IP); !ok || src.At <= 0 {
-			continue
-		}
 		key, labels := classifyAbuseReason(src.Reason)
 		app := cleanAbuseApp(src.App)
+		block, rest := strings.TrimSpace(src.Block), src.Rest
+		if block == "" {
+			var ok bool
+			block, rest, ok = splitAbuseSource(src.IP)
+			if !ok {
+				continue
+			}
+		}
+		if rest == "" {
+			rest = "*"
+		}
+		if src.At <= 0 || strings.ContainsAny(block, " \t\r\n") {
+			continue
+		}
 		day := utcDay(src.At)
 		id := key + "\n" + app + "\n" + day
 		g := groups[id]
@@ -130,8 +160,14 @@ func buildAbuseReports(sources []abuseSource, previousIDs []string) (drafts []ab
 			groups[id] = g
 			order = append(order, id)
 		}
-		if !slices.Contains(g.ips, src.IP) {
-			g.ips = append(g.ips, src.IP)
+		part := [2]string{block, rest}
+		if !slices.Contains(g.parts, part) {
+			g.parts = append(g.parts, part)
+		}
+		for _, op := range src.Ops {
+			if cleaned := cleanAbuseOp(op); cleaned != "" && !slices.Contains(g.ops, cleaned) && len(g.ops) < 8 {
+				g.ops = append(g.ops, cleaned)
+			}
 		}
 		if src.At < g.first {
 			g.first = src.At
@@ -144,7 +180,12 @@ func buildAbuseReports(sources []abuseSource, previousIDs []string) (drafts []ab
 	seen := map[string]bool{}
 	for _, id := range order {
 		g := groups[id]
-		slices.Sort(g.ips)
+		slices.SortFunc(g.parts, func(a, b [2]string) int {
+			if a[0] != b[0] {
+				return strings.Compare(a[0], b[0])
+			}
+			return strings.Compare(a[1], b[1])
+		})
 		dKey := g.key
 		if g.app != "" {
 			dKey = g.key + "\n" + g.app
@@ -153,12 +194,14 @@ func buildAbuseReports(sources []abuseSource, previousIDs []string) (drafts []ab
 		seen[d] = true
 		nextIDs = append(nextIDs, d)
 		tags := nostr.Tags{{"d", d}}
-		for _, ip := range g.ips {
-			block, rest, _ := splitAbuseSource(ip)
-			tags = append(tags, nostr.Tag{"s", block, rest})
+		for _, part := range g.parts {
+			tags = append(tags, nostr.Tag{"s", part[0], part[1]})
 		}
 		if g.app != "" {
 			tags = append(tags, nostr.Tag{"w", g.app})
+		}
+		for _, op := range g.ops {
+			tags = append(tags, nostr.Tag{"o", op, "GET"})
 		}
 		namespaces := []string{}
 		for _, label := range g.labels {
@@ -170,7 +213,15 @@ func buildAbuseReports(sources []abuseSource, previousIDs []string) (drafts []ab
 		for _, ns := range namespaces {
 			tags = append(tags, nostr.Tag{"L", ns})
 		}
-		tags = append(tags, nostr.Tag{"count", strconv.Itoa(len(g.ips))})
+		star := false
+		for _, part := range g.parts {
+			if part[1] == "*" {
+				star = true
+			}
+		}
+		if !star {
+			tags = append(tags, nostr.Tag{"count", strconv.Itoa(len(g.parts))})
+		}
 		first := time.Unix(g.first, 0).UTC().Truncate(24 * time.Hour)
 		last := time.Unix(g.last, 0).UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
 		tags = append(tags,
@@ -195,11 +246,9 @@ func buildAbuseReports(sources []abuseSource, previousIDs []string) (drafts []ab
 	return drafts, nextIDs
 }
 
-// loadAbuseSources reads DATA_PATH/abuse-sources.json. That file is the
-// server's own list (fail2ban and the like). It is gitignored and is not
-// the HTTP block list: publishing a source does not by itself refuse it.
-func loadAbuseSources() []abuseSource {
-	path := filepath.Join(global.S.DataPath, "abuse-sources.json")
+// readAbuseSourceFile reads one gitignored server file. Publishing a source
+// does not by itself refuse the address.
+func readAbuseSourceFile(path string) []abuseSource {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -208,19 +257,32 @@ func loadAbuseSources() []abuseSource {
 		return nil
 	}
 	var rows []struct {
-		IP     string `json:"ip"`
-		Reason string `json:"reason"`
-		App    string `json:"app"`
-		At     int64  `json:"at"`
+		IP     string   `json:"ip"`
+		Reason string   `json:"reason"`
+		App    string   `json:"app"`
+		Block  string   `json:"block"`
+		Rest   string   `json:"rest"`
+		Ops    []string `json:"ops"`
+		At     int64    `json:"at"`
 	}
 	if err := json.Unmarshal(raw, &rows); err != nil {
-		log.Error().Err(err).Msg("abuse sources are not a list")
+		log.Error().Err(err).Str("file", path).Msg("abuse sources are not a list")
 		return nil
 	}
 	out := make([]abuseSource, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, abuseSource{IP: row.IP, Reason: row.Reason, App: row.App, At: row.At})
+		out = append(out, abuseSource{
+			IP: row.IP, Reason: row.Reason, App: row.App,
+			Block: row.Block, Rest: row.Rest, Ops: row.Ops, At: row.At,
+		})
 	}
+	return out
+}
+
+func loadAbuseSources() []abuseSource {
+	dir := global.S.DataPath
+	out := readAbuseSourceFile(filepath.Join(dir, "abuse-sources.json"))
+	out = append(out, readAbuseSourceFile(filepath.Join(dir, "abuse-sources.extra.json"))...)
 	return out
 }
 

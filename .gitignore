@@ -6,6 +6,7 @@ pyramid-old-binary
 management.jsonl
 settings.json
 abuse-sources.json
+abuse-sources.extra.json
 .env
 db
 *_templ.go
