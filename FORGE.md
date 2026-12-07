@@ -45,6 +45,7 @@ Membership is **optional** — not the access model. **Private todos/discussions
 | `15128` / `35128` | NIP-5A | **Nostr Pages / nsite** manifests |
 | `24242` | Blossom | Upload auth (pages) |
 | `30617` / `30618` | NIP-34 | Repo announcement + state |
+| `31984` | draft [NIP-1B](https://github.com/nostr-protocol/nips/pull/2548) | Network abuse report. The relay publishes what it blocked and what the website nginx denied, from gitignored server files. It refuses an address only for a serious label, from its own report or from two trusted authors, for at most 7 days. A starred network block is a signal and does not ban every address in it. |
 
 ### Follow lists — yes
 
@@ -59,7 +60,7 @@ Membership is **optional** — not the access model. **Private todos/discussions
 (spaces after commas so the line wraps in GitHub README viewers):
 
 ```
-0, 1, 3, 5, 6, 7, 50, 51, 52, 1111, 1337, 1617, 1618, 1619, 1621, 1624, 1630, 1631, 1632, 1633, 1985, 3063, 7374, 7375, 7376, 9321, 9735, 9806, 10011, 10018, 10019, 10317, 15128, 17375, 23194, 23195, 24242, 30023, 30063, 30617, 30618, 32267, 35128
+0, 1, 3, 5, 6, 7, 50, 51, 52, 1111, 1337, 1617, 1618, 1619, 1621, 1624, 1630, 1631, 1632, 1633, 1985, 3063, 7374, 7375, 7376, 9321, 9735, 9806, 10011, 10018, 10019, 10317, 15128, 17375, 23194, 23195, 24242, 30023, 30063, 30617, 30618, 31984, 32267, 35128
 ```
 
 Open kinds must also be **allowed**. Parser accepts spaces.
