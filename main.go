@@ -131,6 +131,10 @@ func main() {
 
 	// init main relay
 	relay = global.NewRelay()
+	// Republish kind 31984 reports for addresses already on the block list.
+	ipBlockMu.Lock()
+	publishAbuseReports()
+	ipBlockMu.Unlock()
 	relays.MainRelay = relay
 	relay.Info.Name = "main" // for debugging purposes
 	relay.ServiceURL = global.Settings.WSScheme() + global.Settings.Domain

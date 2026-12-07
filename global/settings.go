@@ -12,6 +12,13 @@ import (
 	"fiatjaf.com/nostr/nip19"
 )
 
+// BlockedIPMeta is operator notes for one blocked address. Reason is a
+// NIP-86 string. Public reports only keep a classified label, not this text.
+type BlockedIPMeta struct {
+	Reason string `json:"reason,omitempty"`
+	At     int64  `json:"at,omitempty"`
+}
+
 type UserSettings struct {
 	// relay metadata
 	Domain           string   `json:"domain"`
@@ -23,7 +30,7 @@ type UserSettings struct {
 	// Optional hex pubkey shown as NIP-11 "pubkey" (nostr.watch operator).
 	// Keep this a PLATFORM identity — never a human Amber/NIP-65 key.
 	// Empty = use relay Self (internal key), not the first invite-tree root.
-	RelayOperatorPubKey string `json:"relay_operator_pubkey,omitempty"`
+	RelayOperatorPubKey string   `json:"relay_operator_pubkey,omitempty"`
 	Pinned              nostr.ID `json:"pinned,omitempty"`
 
 	// theme
@@ -69,7 +76,12 @@ type UserSettings struct {
 
 	RelayInternalSecretKey nostr.SecretKey `json:"relay_internal_secret_key"`
 
-	BlockedIPs       []string `json:"blocked_ips"`
+	BlockedIPs []string `json:"blocked_ips"`
+	// BlockedIPMeta is local only: why an address was blocked, and when.
+	// It is not copied verbatim into public reports.
+	BlockedIPMeta map[string]BlockedIPMeta `json:"blocked_ip_meta,omitempty"`
+	// AbuseReportIDs are d tags of kind 31984 reports this relay has published.
+	AbuseReportIDs   []string `json:"abuse_report_ids,omitempty"`
 	AllowedKindsSpec string   `json:"allowed_kinds_spec,omitempty"`
 	Limits           Limits   `json:"limits"`
 
@@ -515,7 +527,7 @@ var SupportedKindsDefault = []nostr.Kind{
 	30063, 30078, 30166, // NIP-66 relay liveness check (nostr.watch)
 	30301, 30302, // kanban board + card (draft nips#1665 / NIP-100)
 	30311, 30617, 30618, 30818, 30819, 31922, 31923,
-	31924, 31925, 32267, 35128, 39701,
+	31924, 31925, 31984, 32267, 35128, 39701,
 }
 
 var KindIsAllowed func(nostr.Kind) bool

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"fiatjaf.com/nostr/khatru"
 	"fiatjaf.com/nostr/nip86"
@@ -15,17 +17,23 @@ import (
 	"github.com/fiatjaf/pyramid/pyramid"
 )
 
+// ipBlockMu guards the block list, its notes, and the public report publish.
+var ipBlockMu sync.Mutex
+
 func ipBlockMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if len(global.Settings.BlockedIPs) > 0 {
+		ipBlockMu.Lock()
+		blocked := slices.Clone(global.Settings.BlockedIPs)
+		ipBlockMu.Unlock()
+		if len(blocked) > 0 {
 			if ip := r.Header.Get("X-Forwarded-For"); ip != "" {
-				if slices.Contains(global.Settings.BlockedIPs, strings.Split(ip, ",")[0]) {
+				if slices.Contains(blocked, strings.TrimSpace(strings.Split(ip, ",")[0])) {
 					http.Error(w, "IP blocked", 403)
 					return
 				}
 			}
 			if ip := r.Header.Get("CF-Connecting-IP"); ip != "" {
-				if slices.Contains(global.Settings.BlockedIPs, ip) {
+				if slices.Contains(blocked, strings.TrimSpace(ip)) {
 					http.Error(w, "IP blocked", 403)
 					return
 				}
@@ -35,7 +43,7 @@ func ipBlockMiddleware(next http.Handler) http.Handler {
 				if host, _, err := net.SplitHostPort(ip); err == nil {
 					ip = host
 				}
-				if slices.Contains(global.Settings.BlockedIPs, ip) {
+				if slices.Contains(blocked, ip) {
 					http.Error(w, "IP blocked", 403)
 					return
 				}
@@ -55,9 +63,16 @@ func listBlockedIPsHandler(ctx context.Context) ([]nip86.IPReason, error) {
 		return nil, fmt.Errorf("unauthorized")
 	}
 
+	ipBlockMu.Lock()
+	defer ipBlockMu.Unlock()
+
 	var res []nip86.IPReason
 	for _, ip := range global.Settings.BlockedIPs {
-		res = append(res, nip86.IPReason{IP: ip, Reason: ""})
+		reason := ""
+		if global.Settings.BlockedIPMeta != nil {
+			reason = global.Settings.BlockedIPMeta[ip].Reason
+		}
+		res = append(res, nip86.IPReason{IP: ip, Reason: reason})
 	}
 	return res, nil
 }
@@ -72,10 +87,27 @@ func blockIPHandler(ctx context.Context, ip net.IP, reason string) error {
 		return fmt.Errorf("unauthorized")
 	}
 
-	if !slices.Contains(global.Settings.BlockedIPs, ip.String()) {
-		global.Settings.BlockedIPs = append(global.Settings.BlockedIPs, ip.String())
+	ipBlockMu.Lock()
+	defer ipBlockMu.Unlock()
+
+	addr := ip.String()
+	if !slices.Contains(global.Settings.BlockedIPs, addr) {
+		global.Settings.BlockedIPs = append(global.Settings.BlockedIPs, addr)
 	}
-	return global.SaveUserSettings()
+	if global.Settings.BlockedIPMeta == nil {
+		global.Settings.BlockedIPMeta = map[string]global.BlockedIPMeta{}
+	}
+	meta := global.Settings.BlockedIPMeta[addr]
+	if meta.At == 0 {
+		meta.At = time.Now().Unix()
+	}
+	meta.Reason = strings.TrimSpace(reason)
+	global.Settings.BlockedIPMeta[addr] = meta
+	if err := global.SaveUserSettings(); err != nil {
+		return err
+	}
+	publishAbuseReports()
+	return nil
 }
 
 func unblockIPHandler(ctx context.Context, ip net.IP, reason string) error {
@@ -88,6 +120,15 @@ func unblockIPHandler(ctx context.Context, ip net.IP, reason string) error {
 		return fmt.Errorf("unauthorized")
 	}
 
-	global.Settings.BlockedIPs = slices.DeleteFunc(global.Settings.BlockedIPs, func(s string) bool { return s == ip.String() })
-	return global.SaveUserSettings()
+	ipBlockMu.Lock()
+	defer ipBlockMu.Unlock()
+
+	addr := ip.String()
+	global.Settings.BlockedIPs = slices.DeleteFunc(global.Settings.BlockedIPs, func(s string) bool { return s == addr })
+	delete(global.Settings.BlockedIPMeta, addr)
+	if err := global.SaveUserSettings(); err != nil {
+		return err
+	}
+	publishAbuseReports()
+	return nil
 }
