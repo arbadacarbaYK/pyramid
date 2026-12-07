@@ -79,4 +79,10 @@ func TestBuildAbuseReports(t *testing.T) {
 	empty := byD["stale-report"]
 	require.True(t, empty.Empty)
 	require.Equal(t, 1, len(empty.Tags))
+
+	ssh, _ := buildAbuseReports([]abuseSource{{
+		IP: "203.0.113.9", Reason: "T1110", App: "cpe:/a:openbsd:openssh", At: at,
+	}}, nil)
+	require.Equal(t, []string{"w", "cpe:/a:openbsd:openssh"}, []string(ssh[0].Tags[2]))
+	require.NotContains(t, abuseReportD("T1110", "2026-12-07"), ssh[0].D)
 }

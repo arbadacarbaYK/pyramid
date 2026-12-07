@@ -3,8 +3,11 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -30,6 +33,7 @@ var (
 type abuseSource struct {
 	IP     string
 	Reason string
+	App    string
 	At     int64
 }
 
@@ -85,6 +89,14 @@ func abuseReportD(groupKey, day string) string {
 	return hex.EncodeToString(sum[:6])
 }
 
+func cleanAbuseApp(app string) string {
+	app = strings.TrimSpace(app)
+	if strings.HasPrefix(app, "cpe:/") && !strings.ContainsAny(app, " \t\r\n") {
+		return app
+	}
+	return ""
+}
+
 func utcDay(unix int64) string {
 	return time.Unix(unix, 0).UTC().Format("2006-01-02")
 }
@@ -96,6 +108,7 @@ func buildAbuseReports(sources []abuseSource, previousIDs []string) (drafts []ab
 	type group struct {
 		key    string
 		day    string
+		app    string
 		labels [][2]string
 		ips    []string
 		first  int64
@@ -108,11 +121,12 @@ func buildAbuseReports(sources []abuseSource, previousIDs []string) (drafts []ab
 			continue
 		}
 		key, labels := classifyAbuseReason(src.Reason)
+		app := cleanAbuseApp(src.App)
 		day := utcDay(src.At)
-		id := key + "\n" + day
+		id := key + "\n" + app + "\n" + day
 		g := groups[id]
 		if g == nil {
-			g = &group{key: key, day: day, labels: labels, first: src.At, last: src.At}
+			g = &group{key: key, day: day, app: app, labels: labels, first: src.At, last: src.At}
 			groups[id] = g
 			order = append(order, id)
 		}
@@ -131,13 +145,20 @@ func buildAbuseReports(sources []abuseSource, previousIDs []string) (drafts []ab
 	for _, id := range order {
 		g := groups[id]
 		slices.Sort(g.ips)
-		d := abuseReportD(g.key, g.day)
+		dKey := g.key
+		if g.app != "" {
+			dKey = g.key + "\n" + g.app
+		}
+		d := abuseReportD(dKey, g.day)
 		seen[d] = true
 		nextIDs = append(nextIDs, d)
 		tags := nostr.Tags{{"d", d}}
 		for _, ip := range g.ips {
 			block, rest, _ := splitAbuseSource(ip)
 			tags = append(tags, nostr.Tag{"s", block, rest})
+		}
+		if g.app != "" {
+			tags = append(tags, nostr.Tag{"w", g.app})
 		}
 		namespaces := []string{}
 		for _, label := range g.labels {
@@ -174,6 +195,35 @@ func buildAbuseReports(sources []abuseSource, previousIDs []string) (drafts []ab
 	return drafts, nextIDs
 }
 
+// loadAbuseSources reads DATA_PATH/abuse-sources.json. That file is the
+// server's own list (fail2ban and the like). It is gitignored and is not
+// the HTTP block list: publishing a source does not by itself refuse it.
+func loadAbuseSources() []abuseSource {
+	path := filepath.Join(global.S.DataPath, "abuse-sources.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			log.Error().Err(err).Msg("abuse sources unreadable")
+		}
+		return nil
+	}
+	var rows []struct {
+		IP     string `json:"ip"`
+		Reason string `json:"reason"`
+		App    string `json:"app"`
+		At     int64  `json:"at"`
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		log.Error().Err(err).Msg("abuse sources are not a list")
+		return nil
+	}
+	out := make([]abuseSource, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, abuseSource{IP: row.IP, Reason: row.Reason, App: row.App, At: row.At})
+	}
+	return out
+}
+
 func publishAbuseReports() {
 	if relay == nil || global.IL.Main == nil {
 		return
@@ -204,6 +254,7 @@ func publishAbuseReports() {
 		meta := global.Settings.BlockedIPMeta[ip]
 		sources = append(sources, abuseSource{IP: ip, Reason: meta.Reason, At: meta.At})
 	}
+	sources = append(sources, loadAbuseSources()...)
 	drafts, nextIDs := buildAbuseReports(sources, global.Settings.AbuseReportIDs)
 	if len(drafts) == 0 {
 		return
