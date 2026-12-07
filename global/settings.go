@@ -81,7 +81,13 @@ type UserSettings struct {
 	// It is not copied verbatim into public reports.
 	BlockedIPMeta map[string]BlockedIPMeta `json:"blocked_ip_meta,omitempty"`
 	// AbuseReportIDs are d tags of kind 31984 reports this relay has published.
-	AbuseReportIDs   []string `json:"abuse_report_ids,omitempty"`
+	AbuseReportIDs []string `json:"abuse_report_ids,omitempty"`
+	// AbuseTrustPubkeys are other operators whose kind 31984 reports we will
+	// read. Our own relay key is always trusted. Two of these must name the
+	// same full address before we refuse it. Hex, server settings only.
+	AbuseTrustPubkeys []string `json:"abuse_trust_pubkeys,omitempty"`
+	// AbuseWatchRelays are extra relays to ask for those trusted reports.
+	AbuseWatchRelays []string `json:"abuse_watch_relays,omitempty"`
 	AllowedKindsSpec string   `json:"allowed_kinds_spec,omitempty"`
 	Limits           Limits   `json:"limits"`
 

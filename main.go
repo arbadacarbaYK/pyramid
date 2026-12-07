@@ -135,6 +135,7 @@ func main() {
 	ipBlockMu.Lock()
 	publishAbuseReports()
 	ipBlockMu.Unlock()
+	startAbuseWatch()
 	relays.MainRelay = relay
 	relay.Info.Name = "main" // for debugging purposes
 	relay.ServiceURL = global.Settings.WSScheme() + global.Settings.Domain

@@ -25,28 +25,26 @@ func ipBlockMiddleware(next http.Handler) http.Handler {
 		ipBlockMu.Lock()
 		blocked := slices.Clone(global.Settings.BlockedIPs)
 		ipBlockMu.Unlock()
-		if len(blocked) > 0 {
-			if ip := r.Header.Get("X-Forwarded-For"); ip != "" {
-				if slices.Contains(blocked, strings.TrimSpace(strings.Split(ip, ",")[0])) {
-					http.Error(w, "IP blocked", 403)
-					return
-				}
+		if ip := r.Header.Get("X-Forwarded-For"); ip != "" {
+			ip = strings.TrimSpace(strings.Split(ip, ",")[0])
+			if slices.Contains(blocked, ip) || abuseRequestDenied(ip) {
+				http.Error(w, "IP blocked", 403)
+				return
 			}
-			if ip := r.Header.Get("CF-Connecting-IP"); ip != "" {
-				if slices.Contains(blocked, strings.TrimSpace(ip)) {
-					http.Error(w, "IP blocked", 403)
-					return
-				}
+		}
+		if ip := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); ip != "" {
+			if slices.Contains(blocked, ip) || abuseRequestDenied(ip) {
+				http.Error(w, "IP blocked", 403)
+				return
 			}
-			if ip := r.RemoteAddr; ip != "" {
-				// RemoteAddr is host:port, but blocked IPs are stored without a port
-				if host, _, err := net.SplitHostPort(ip); err == nil {
-					ip = host
-				}
-				if slices.Contains(blocked, ip) {
-					http.Error(w, "IP blocked", 403)
-					return
-				}
+		}
+		if ip := r.RemoteAddr; ip != "" {
+			if host, _, err := net.SplitHostPort(ip); err == nil {
+				ip = host
+			}
+			if slices.Contains(blocked, ip) || abuseRequestDenied(ip) {
+				http.Error(w, "IP blocked", 403)
+				return
 			}
 		}
 		next.ServeHTTP(w, r)

@@ -86,3 +86,36 @@ func TestBuildAbuseReports(t *testing.T) {
 	require.Equal(t, []string{"w", "cpe:/a:openbsd:openssh"}, []string(ssh[0].Tags[2]))
 	require.NotContains(t, abuseReportD("T1110", "2026-12-07"), ssh[0].D)
 }
+
+func TestDecideAbuseRefusalsIsNotBlind(t *testing.T) {
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	later := now.Add(30 * 24 * time.Hour)
+	self := "aa"
+	trusted := map[string]bool{"bb": true, "cc": true}
+	own := map[string]bool{"203.0.113.1": true}
+
+	out := decideAbuseRefusals([]abuseSighting{
+		{Author: self, IP: "203.0.113.9", Until: later, Serious: true},
+		{Author: self, IP: "203.0.113.1", Until: later, Serious: true},
+		{Author: "bb", IP: "198.51.100.8", Until: later, Serious: true},
+		{Author: "stranger", IP: "198.51.100.9", Until: later, Serious: true},
+		{Author: self, IP: "198.51.100.4", Until: later, Serious: false},
+	}, self, trusted, own, now)
+	require.Contains(t, out, "203.0.113.9")
+	require.NotContains(t, out, "203.0.113.1")
+	require.NotContains(t, out, "198.51.100.8")
+	require.NotContains(t, out, "198.51.100.9")
+	require.NotContains(t, out, "198.51.100.4")
+	require.True(t, out["203.0.113.9"].Equal(now.Add(abuseAutoBlockCap)))
+
+	out = decideAbuseRefusals([]abuseSighting{
+		{Author: "bb", IP: "198.51.100.8", Until: later, Serious: true},
+		{Author: "cc", IP: "198.51.100.8", Until: now.Add(48 * time.Hour), Serious: true},
+	}, self, trusted, own, now)
+	require.True(t, out["198.51.100.8"].Equal(now.Add(48*time.Hour)))
+
+	_, ok := joinAbuseSource("203.0.113.", "*")
+	require.False(t, ok)
+	_, ok = joinAbuseSource("192.0.0.", "8")
+	require.False(t, ok)
+}

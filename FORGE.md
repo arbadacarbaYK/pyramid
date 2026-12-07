@@ -67,6 +67,8 @@ Membership is **optional** — not the access model. **Private todos/discussions
 
 Open kinds must also be **allowed**. Parser accepts spaces.
 
+**Reading abuse reports.** The relay refuses an address on its own only for a serious label (password guessing, an exploit, a CVE, or a denial of service), never for a scan or a crawl, never for a whole network block, and never for a privacy-network exit. A report signed by this relay is enough. A report from anyone else counts only when their hex pubkey is in `abuse_trust_pubkeys`, and two different trusted authors name that same full address. The refusal lasts until the report expires, and never longer than 7 days. It is rebuilt from the reports, so a replaced or expired report lifts it. Optional `abuse_watch_relays` is where those trusted authors are read from, besides reports already stored here. Neither setting belongs in git.
+
 **Limits (gittr forge):** set **`limits.max_indexable_tags` to `64`** (default upstream is `14`).  
 NIP-65 kind `10002` relay lists and forge events with many `p`/`e` tags otherwise get `blocked: too many indexable tags`. Live change: edit `$DATA_PATH/settings.json` then `systemctl restart pyramid`, or Settings → limits in the relay UI as root.
 
